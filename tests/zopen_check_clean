@@ -13,6 +13,7 @@ zopenenv="${WORKDIR}/zopen-env-$(basename "$0")"
 
 export ZOPEN_ROOTFS="${zopenenv}"
 export ZOPEN_PKGINSTALL="${ZOPEN_ROOTFS}/usr/local/zopen"
+unset ZOPEN_CACHE_PATH
 testpkg="zotsample"
 
 echo "Creating dummy package version directories"
