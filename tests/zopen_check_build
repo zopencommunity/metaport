@@ -39,32 +39,19 @@ rm -rf "${ZOPEN_INSTALL_DIR}" "${WORKDIR}/zotsampleport"
 mkdir -p "${ZOPEN_INSTALL_DIR}"
 mkdir -p "${SAMPLE_PORT_DIR}"
 
-# zopen build writes a profiled dotenv entry into the real rootfs. Record the
-# entries that exist before the build so cleanup only removes the ones this
-# test creates.
-profiled_dir="${ZOPEN_ROOTFS}/etc/profiled"
-profiled_before="${WORKDIR}/profiled-before"
-: > "${profiled_before}"
-if [ -d "${profiled_dir}" ]; then
-  for profiled_entry in "${profiled_dir}"/*; do
-    [ -d "${profiled_entry}" ] && basename "${profiled_entry}"
-  done > "${profiled_before}"
-fi
+# zopen build writes a profiled entry into the real rootfs. Use a unique
+# project name so the test can remove exactly the entry it owns, without
+# touching profiles created for dependencies or concurrent installations.
+export ZOPEN_PROJECT_NAME="zotsampleport-buildtest-$$"
+test_profiled_entry="${ZOPEN_ROOTFS}/etc/profiled/${ZOPEN_PROJECT_NAME}"
 
 cleanup_profiled()
 {
   rc=$?
-  if [ -f "${profiled_before}" ] && [ -d "${profiled_dir}" ]; then
-    for profiled_entry in "${profiled_dir}"/*; do
-      [ -d "${profiled_entry}" ] || continue
-      entry_name=$(basename "${profiled_entry}")
-      if ! grep -Fqx "${entry_name}" "${profiled_before}"; then
-        echo "Removing profiled entry created by test: ${profiled_entry}"
-        rm -rf "${profiled_entry}"
-      fi
-    done
+  if [ -d "${test_profiled_entry}" ]; then
+    echo "Removing profiled entry created by test: ${test_profiled_entry}"
+    rm -rf "${test_profiled_entry}"
   fi
-  rm -f "${profiled_before}"
   exit ${rc}
 }
 trap cleanup_profiled EXIT
