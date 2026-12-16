@@ -39,6 +39,36 @@ rm -rf "${ZOPEN_INSTALL_DIR}" "${WORKDIR}/zotsampleport"
 mkdir -p "${ZOPEN_INSTALL_DIR}"
 mkdir -p "${SAMPLE_PORT_DIR}"
 
+# zopen build writes a profiled dotenv entry into the real rootfs. Record the
+# entries that exist before the build so cleanup only removes the ones this
+# test creates.
+profiled_dir="${ZOPEN_ROOTFS}/etc/profiled"
+profiled_before="${WORKDIR}/profiled-before"
+: > "${profiled_before}"
+if [ -d "${profiled_dir}" ]; then
+  for profiled_entry in "${profiled_dir}"/*; do
+    [ -d "${profiled_entry}" ] && basename "${profiled_entry}"
+  done > "${profiled_before}"
+fi
+
+cleanup_profiled()
+{
+  rc=$?
+  if [ -f "${profiled_before}" ] && [ -d "${profiled_dir}" ]; then
+    for profiled_entry in "${profiled_dir}"/*; do
+      [ -d "${profiled_entry}" ] || continue
+      entry_name=$(basename "${profiled_entry}")
+      if ! grep -Fqx "${entry_name}" "${profiled_before}"; then
+        echo "Removing profiled entry created by test: ${profiled_entry}"
+        rm -rf "${profiled_entry}"
+      fi
+    done
+  fi
+  rm -f "${profiled_before}"
+  exit ${rc}
+}
+trap cleanup_profiled EXIT
+
 ( cd "${WORKDIR}" && git clone https://github.com/ZOSOpenTools/zotsampleport.git )
 
 ( cd "${SAMPLE_PORT_DIR}" && git checkout "${zotsamplebranch}" && zopen build -v )
