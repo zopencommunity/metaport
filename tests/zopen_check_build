@@ -39,6 +39,23 @@ rm -rf "${ZOPEN_INSTALL_DIR}" "${WORKDIR}/zotsampleport"
 mkdir -p "${ZOPEN_INSTALL_DIR}"
 mkdir -p "${SAMPLE_PORT_DIR}"
 
+# zopen build writes a profiled entry into the real rootfs. Use a unique
+# project name so the test can remove exactly the entry it owns, without
+# touching profiles created for dependencies or concurrent installations.
+export ZOPEN_PROJECT_NAME="zotsampleport-buildtest-$$"
+test_profiled_entry="${ZOPEN_ROOTFS}/etc/profiled/${ZOPEN_PROJECT_NAME}"
+
+cleanup_profiled()
+{
+  rc=$?
+  if [ -d "${test_profiled_entry}" ]; then
+    echo "Removing profiled entry created by test: ${test_profiled_entry}"
+    rm -rf "${test_profiled_entry}"
+  fi
+  exit ${rc}
+}
+trap cleanup_profiled EXIT
+
 ( cd "${WORKDIR}" && git clone https://github.com/ZOSOpenTools/zotsampleport.git )
 
 ( cd "${SAMPLE_PORT_DIR}" && git checkout "${zotsamplebranch}" && zopen build -v )

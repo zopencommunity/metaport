@@ -53,7 +53,34 @@ echo "Check active version is still available"
 
 echo "Check dangling symlinks"
 # These should be created above, ignored by the unusued processing and now dangling
+echo "Creating profiled entries with valid and missing install targets"
+profileddir="${ZOPEN_ROOTFS}/etc/profiled"
+mkdir -p "${profileddir}/stalepkg" "${profileddir}/legacypkg/legacypkg" "${profileddir}/guardedpkg/guardedpkg"
+cat << EOF > "${profileddir}/stalepkg/dotenv"
+curdir=\$(pwd)
+cd "${ZOPEN_ROOTFS}/does-not-exist" >/dev/null 2>&1
+cd \$curdir >/dev/null 2>&1
+EOF
+cat << EOF > "${profileddir}/legacypkg/dotenv"
+curdir=\$(pwd)
+cd "${ZOPEN_ROOTFS}/etc/profiled/legacypkg/legacypkg" >/dev/null 2>&1
+cd \$curdir >/dev/null 2>&1
+EOF
+cat << EOF > "${profileddir}/guardedpkg/dotenv"
+curdir=\$(pwd)
+if cd "\${ZOPEN_ROOTFS}/etc/profiled/guardedpkg/guardedpkg" 2>/dev/null; then
+  cd "\$curdir" 2>/dev/null
+fi
+EOF
+
 zopen clean -d
+
+[ -e "${profileddir}/stalepkg" ] \
+  && fail "Stale profiled entry '${profileddir}/stalepkg' was not removed"
+[ ! -e "${profileddir}/legacypkg/dotenv" ] \
+  && fail "Valid legacy profiled entry '${profileddir}/legacypkg/dotenv' was removed unexpectedly"
+[ ! -e "${profileddir}/guardedpkg/dotenv" ] \
+  && fail "Valid guarded profiled entry '${profileddir}/guardedpkg/dotenv' was removed unexpectedly"
 
 i=0; while [ $i -lt $testversions ]; do
   i=$((i + 1))
